@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Acesso de cuidadores — GuaipeCare{% endblock %}
+{% block conteudo %}
+<article class="cartao">
+    <h1>Acesso de cuidadores</h1>
+    {% for mensagem in get_flashed_messages() %}<p role="alert">{{ mensagem }}</p>{% endfor %}
+    <form method="post" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="usuario">Usuário</label>
+        <input id="usuario" name="usuario" required maxlength="80" autocomplete="username">
+        <label for="senha">Senha</label>
+        <input id="senha" type="password" name="senha" required autocomplete="current-password">
+        <button class="botao-avistamento">Entrar</button>
+    </form>
+</article>
+{% endblock %}

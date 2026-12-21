@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Cadastro — GuaipeCare{% endblock %}
+{% block conteudo %}
+<article class="cartao">
+    <a href="{{ url_for('admin.painel') }}">Voltar ao painel</a>
+    <h1>{{ "Editar animal" if animal.tag else "Cadastrar animal" }}</h1>
+    {% for mensagem in get_flashed_messages() %}<p role="alert">{{ mensagem }}</p>{% endfor %}
+    <form method="post" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Nome <input name="nome" value="{{ animal.nome or '' }}" required maxlength="100"></label>
+        <label>Espécie <input name="especie" value="{{ animal.especie or '' }}" required maxlength="50"></label>
+        <label>Idade aproximada <input name="idade" value="{{ animal.idade or '' }}" maxlength="40"></label>
+        <label>Castração <select name="castracao">
+            {% for opcao in ["Não informado", "Sim", "Não"] %}
+            <option {% if animal.castracao == opcao %}selected{% endif %}>{{ opcao }}</option>
+            {% endfor %}
+        </select></label>
+        <label>Descrição <textarea name="descricao" maxlength="1000">{{ animal.descricao or '' }}</textarea></label>
+        <label>Contato público autorizado <input name="contato" value="{{ animal.contato or '' }}" maxlength="255"></label>
+        <label>Fotos (HTTPS ou arquivos locais) <textarea name="foto_url" maxlength="800">{{ animal.foto_url or '' }}</textarea></label>
+        <label>Última alimentação (horário local) <input name="ultima_alimentacao" type="datetime-local" value="{{ animal.ultima_alimentacao or '' }}"></label>
+        <button class="botao-avistamento">Salvar</button>
+    </form>
+    {% if animal.tag %}
+    <section class="secao">
+        <h2>Identificação NFC e QR</h2>
+        <p>Grave esta URL na etiqueta NFC:</p>
+        <code class="tag-url">{{ url_for('public.pagina_animal', tag=animal.tag, _external=True) }}</code>
+        <p><a href="{{ url_for('public.pagina_animal', tag=animal.tag) }}">Ver perfil público</a> · <a href="{{ url_for('admin.qr', tag=animal.tag) }}">Gerar QR Code</a> · <a href="{{ url_for('admin.mapa', tag=animal.tag) }}">Mapa</a></p>
+    </section>
+    <section class="secao">
+        <h2>Histórico de vacinas</h2>
+        {% if animal.vacinas %}<p>{{ animal.vacinas }}</p>{% endif %}
+        {% for vacina in animal.historico_vacinas %}
+        <form method="post" class="admin-form" action="{{ url_for('admin.cadastrar_vacina', tag=animal.tag) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="vacina_id" value="{{ vacina.id }}">
+            <label>Vacina <input name="nome" value="{{ vacina.nome }}" required maxlength="100"></label>
+            <label>Data <input type="date" name="aplicada_em" value="{{ vacina.aplicada_em.isoformat() }}" required></label>
+            <label>Observação <input name="observacao" value="{{ vacina.observacao or '' }}" maxlength="255"></label>
+            <button>Atualizar vacina</button>
+        </form>
+        {% endfor %}
+        <h3>Adicionar vacina</h3>
+        <form method="post" class="admin-form" action="{{ url_for('admin.cadastrar_vacina', tag=animal.tag) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Vacina <input name="nome" required maxlength="100"></label>
+            <label>Data <input type="date" name="aplicada_em" required></label>
+            <label>Observação <input name="observacao" maxlength="255"></label>
+            <button>Registrar vacina</button>
+        </form>
+    </section>
+    {% endif %}
+</article>
+{% endblock %}

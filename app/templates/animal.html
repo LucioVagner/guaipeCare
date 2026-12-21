@@ -37,10 +37,19 @@
     </section>
     {% endif %}
 
-    {% if animal.vacinas %}
+    {% if animal.idade or animal.castracao or animal.ultima_alimentacao %}
+    <section class="secao"><h2>Cuidados</h2>
+    {% if animal.idade %}<p>Idade: {{ animal.idade }}</p>{% endif %}
+    {% if animal.castracao %}<p>Castração: {{ animal.castracao }}</p>{% endif %}
+    {% if animal.ultima_alimentacao %}<p>Última alimentação: {{ animal.ultima_alimentacao|replace("T", " ") }}</p>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if animal.vacinas or animal.historico_vacinas %}
     <section class="secao">
         <h2>💉 Vacinas &amp; Cuidados</h2>
-        <p class="texto-vacinas">{{ animal.vacinas }}</p>
+        {% if animal.vacinas %}<p class="texto-vacinas">{{ animal.vacinas }}</p>{% endif %}
+        {% for vacina in animal.historico_vacinas %}<p>{{ vacina.nome }} — {{ vacina.aplicada_em.strftime("%d/%m/%Y") }}{% if vacina.observacao %}: {{ vacina.observacao }}{% endif %}</p>{% endfor %}
     </section>
     {% endif %}
 
