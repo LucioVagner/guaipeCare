@@ -5,3 +5,9 @@ instance/
 *.db
 .env
 app/static/uploads/
+
+.venv/
+.pytest_cache/
+*.db-journal
+*.db-wal
+*.db-shm

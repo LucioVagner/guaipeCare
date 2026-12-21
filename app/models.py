@@ -45,7 +45,7 @@ class Animal(db.Model):
 
 
 class Avistamento(db.Model):
-    """Registro de localização obtido quando a tag é escaneada."""
+    """Registro de localização enviado voluntariamente por um visitante."""
 
     __tablename__ = "avistamento"
 

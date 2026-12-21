@@ -65,16 +65,17 @@
     {% endif %}
 
     <footer class="secao aviso-privacidade">
-        <p>🔒 <strong>Aviso de Privacidade:</strong> Ao abrir esta página pedimos sua localização para registrar onde o animal foi visto. Guardamos só coordenadas e horário, sem identificar você.</p>
+        <p>🔒 <strong>Aviso de Privacidade:</strong> O registro é opcional. Ao tocar no botão e permitir o acesso à localização, você envia as coordenadas atuais e o horário associados à coleira. O perfil não exige cadastro; o servidor de hospedagem pode manter logs de acesso.</p>
     </footer>
 
-    <p id="status-localizacao" role="status"></p>
+    <button type="button" id="registrar-avistamento" class="botao-avistamento">Registrar avistamento</button>
+    <p id="status-localizacao" role="status" aria-live="polite"></p>
 </article>
 {% endblock %}
 
 {% block scripts %}
 <script
-    src="{{ url_for('static', filename='js/geolocalizacao.js', v='realtime1') }}"
+    src="{{ url_for('static', filename='js/geolocalizacao.js', v='consent2') }}"
     data-url="{{ url_for('public.registrar_avistamento', tag=animal.tag) }}"
 ></script>
 {% endblock %}
