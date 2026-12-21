@@ -1,136 +1,86 @@
 import math
-from datetime import timezone
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, abort, jsonify, redirect, render_template, render_template_string, request, url_for
+from flask import Blueprint, abort, current_app, jsonify, render_template, request
 
 from app import db
 from app.models import Animal, Avistamento
 
-# Blueprint com as rotas públicas do sistema
 public = Blueprint("public", __name__)
-
-# Fuso horário oficial de Brasília
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
 
 
-@public.route("/")
+def utc(data):
+    return data.replace(tzinfo=timezone.utc) if data.tzinfo is None else data.astimezone(timezone.utc)
+
+
+def formatar_horario(data):
+    return utc(data).astimezone(FUSO_BRASILIA).strftime(
+        "%d/%m/%Y às %H:%M (Horário de Brasília)"
+    )
+
+
+def buscar_animal(tag):
+    return Animal.query.filter_by(tag=tag).first_or_404()
+
+
+def ultimo_registro(animal):
+    return Avistamento.query.filter_by(animal_id=animal.id).order_by(
+        Avistamento.criado_em.desc(), Avistamento.id.desc()
+    ).first()
+
+
+def coordenada_valida(valor, limite):
+    return type(valor) in (int, float) and -limite <= valor <= limite and math.isfinite(valor)
+
+
+@public.get("/")
 def index():
-    """Redireciona para o animal ou exibe menu de demonstração se houver múltiplos."""
-    animais = Animal.query.all()
-    if not animais:
-        return "Nenhum animal cadastrado. Execute 'python seed.py'.", 404
-
-    template = """
-    {% extends "base.html" %}
-    {% block titulo %}Coleiras Disponíveis — GuaipeCare{% endblock %}
-    {% block conteudo %}
-    <article class="cartao">
-        <header class="cabecalho-animal">
-            <div class="titulo-linha">
-                <h1>Animais Cadastrados</h1>
-                <span class="badge-especie">🐾 Demonstração</span>
-            </div>
-            <p class="descricao" style="margin-top: 0.25rem;">
-                Selecione uma coleira para simular a aproximação da tag NFC:
-            </p>
-        </header>
-        <ul style="list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.85rem; margin-top: 1rem;">
-            {% for animal in animais %}
-            <li style="padding: 0.85rem 1rem; border: 1.5px solid #ebdcc8; border-radius: 12px; background: #fdfbf7; box-shadow: 2px 2px 0px #ded0bd; transition: transform 0.15s ease;">
-                <a href="{{ url_for('public.pagina_animal', tag=animal.tag) }}" style="text-decoration: none; color: inherit; display: block;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <strong style="font-family: Georgia, serif; font-size: 1.25rem; color: #362419;">
-                            {% if animal.especie|lower in ["cão", "cao", "cadela", "cachorro", "cachorra"] %}🐕{% elif animal.especie|lower in ["gato", "gata"] %}🐈{% else %}🐾{% endif %}
-                            {{ animal.nome }}
-                        </strong>
-                        <span style="font-size: 0.8rem; background: #f5ede1; border: 1px solid #e0d0bc; padding: 0.15rem 0.5rem; border-radius: 12px; color: #5a3e2b; font-weight: 600;">
-                            {{ animal.especie }}
-                        </span>
-                    </div>
-                    <div style="font-size: 0.82rem; color: #826c5c; margin-top: 0.4rem; display: flex; align-items: center; gap: 0.35rem;">
-                        <span>🏷️ Coleira NFC:</span> <code style="background: #f1e6d6; border: 1px solid #decbb5; padding: 0.1rem 0.35rem; border-radius: 4px; font-family: monospace; font-size: 0.8rem; color: #442e20;">/a/{{ animal.tag }}</code>
-                    </div>
-                </a>
-            </li>
-            {% endfor %}
-        </ul>
-    </article>
-    {% endblock %}
-    """
-    return render_template_string(template, animais=animais)
+    demonstracao = current_app.config["DEMO_MODE"]
+    animais = Animal.query.order_by(Animal.nome).all() if demonstracao else []
+    return render_template("index.html", animais=animais, demonstracao=demonstracao)
 
 
-@public.route("/tecnologias")
-@public.route("/slides")
+@public.get("/tecnologias")
+@public.get("/slides")
 def slide_tecnologias():
-    """Renderiza a lâmina/slide das tecnologias usadas no projeto (ideal para apresentação)."""
     return render_template("slide_tecnologias.html")
 
 
-@public.route("/a/<tag>")
+@public.get("/a/<tag>")
 def pagina_animal(tag):
-    """Exibe o perfil público do animal identificado pela tag NFC."""
-    animal = Animal.query.filter_by(tag=tag).first()
-    if animal is None:
-        abort(404)
-
-    ultimo_avistamento = "Nenhum registro ainda."
-    if animal.avistamentos:
-        ultimo = animal.avistamentos[0]
-        # Converte a data salva em UTC para o Horário de Brasília
-        dt_utc = ultimo.criado_em.replace(tzinfo=timezone.utc)
-        dt_bsb = dt_utc.astimezone(FUSO_BRASILIA)
-        ultimo_avistamento = dt_bsb.strftime("%d/%m/%Y às %H:%M") + " (Horário de Brasília)"
-
+    animal = buscar_animal(tag)
+    ultimo = ultimo_registro(animal)
     return render_template(
         "animal.html",
         animal=animal,
-        ultimo_avistamento=ultimo_avistamento,
+        ultimo_avistamento=formatar_horario(ultimo.criado_em) if ultimo else "Nenhum registro ainda.",
     )
 
 
-@public.route("/avistamento/<tag>", methods=["POST"])
+@public.post("/avistamento/<tag>")
 def registrar_avistamento(tag):
-    """Recebe e registra a geolocalização do avistamento."""
-    animal = Animal.query.filter_by(tag=tag).first()
-    if animal is None:
-        abort(404)
-
+    animal = buscar_animal(tag)
     dados = request.get_json(silent=True)
-    if not dados or "latitude" not in dados or "longitude" not in dados:
-        return jsonify({"erro": "Requisição inválida ou campos ausentes."}), 400
+    if not isinstance(dados, dict):
+        return jsonify(erro="Envie um objeto JSON com latitude e longitude."), 400
 
-    lat = dados.get("latitude")
-    lon = dados.get("longitude")
+    lat, lon = dados.get("latitude"), dados.get("longitude")
+    if not coordenada_valida(lat, 90) or not coordenada_valida(lon, 180):
+        return jsonify(erro="Coordenadas inválidas."), 400
 
-    # Valida se os valores são números
-    if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
-        return jsonify({"erro": "Latitude e longitude devem ser números."}), 400
+    agora = datetime.now(timezone.utc)
+    ultimo = ultimo_registro(animal)
+    intervalo = current_app.config["SIGHTING_COOLDOWN_SECONDS"]
+    if ultimo and (agora - utc(ultimo.criado_em)).total_seconds() < intervalo:
+        return jsonify(erro="Aguarde um instante antes de registrar outro avistamento."), 429
 
-    # Rejeita NaN e valores infinitos
-    if math.isnan(lat) or math.isinf(lat) or math.isnan(lon) or math.isinf(lon):
-        return jsonify({"erro": "Valores numéricos inválidos."}), 400
-
-    # Valida intervalos geográficos
-    if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
-        return jsonify({"erro": "Coordenadas fora dos limites permitidos."}), 400
-
-    # Grava apenas as coordenadas e o animal, sem IP ou dados de quem escaneou
-    avistamento = Avistamento(
-        animal_id=animal.id,
-        latitude=lat,
-        longitude=lon,
-    )
+    avistamento = Avistamento(animal_id=animal.id, latitude=lat, longitude=lon, criado_em=agora)
     db.session.add(avistamento)
     db.session.commit()
 
-    # Formata a nova data e hora em tempo real no Horário de Brasília
-    dt_utc = avistamento.criado_em.replace(tzinfo=timezone.utc)
-    dt_bsb = dt_utc.astimezone(FUSO_BRASILIA)
-    horario_formatado = dt_bsb.strftime("%d/%m/%Y às %H:%M") + " (Horário de Brasília)"
-
-    return jsonify({
-        "mensagem": "Avistamento registrado com sucesso.",
-        "ultimo_avistamento": horario_formatado
-    }), 201
+    return jsonify(
+        mensagem="Avistamento registrado.",
+        ultimo_avistamento=formatar_horario(avistamento.criado_em),
+    ), 201

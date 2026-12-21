@@ -1,106 +1,51 @@
-// Geolocalização GuaipeCare: envia as coordenadas ao ler a tag NFC e atualiza em tempo real
+const script = document.currentScript;
+const botao = document.getElementById("registrar-avistamento");
+const statusLocalizacao = document.getElementById("status-localizacao");
+const horario = document.querySelector(".horario-avistamento");
 
-(function () {
-    "use strict";
-
-    var elementoStatus = document.getElementById("status-localizacao");
-    var elementoHorario = document.querySelector(".horario-avistamento");
-    var script = document.currentScript;
-    var urlEnvio = script ? script.getAttribute("data-url") : "";
-
-    function atualizarStatus(mensagem) {
-        if (elementoStatus) {
-            elementoStatus.textContent = mensagem;
-        }
-    }
-
-    function atualizarHorarioNaTela(novoHorario) {
-        if (elementoHorario && novoHorario) {
-            elementoHorario.textContent = novoHorario;
-            // Efeito visual sutil de atualização
-            elementoHorario.style.transition = "color 0.3s ease";
-            elementoHorario.style.color = "#16a34a"; // verde temporário
-            setTimeout(function () {
-                elementoHorario.style.color = "";
-            }, 2500);
-        }
-    }
-
-    function enviarCoordenadas(latitude, longitude, mensagemSucesso) {
-        var dados = {
-            latitude: latitude,
-            longitude: longitude
-        };
-
-        fetch(urlEnvio, {
+async function enviarAvistamento(posicao) {
+    try {
+        const resposta = await fetch(script.dataset.url, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(dados)
-        })
-        .then(function (resposta) {
-            if (resposta.ok) {
-                return resposta.json().then(function (dadosResposta) {
-                    atualizarStatus(mensagemSucesso || "Localização registrada. Obrigado!");
-                    if (dadosResposta && dadosResposta.ultimo_avistamento) {
-                        atualizarHorarioNaTela(dadosResposta.ultimo_avistamento);
-                    }
-                });
-            } else {
-                atualizarStatus("Não foi possível registrar a localização.");
-            }
-        })
-        .catch(function () {
-            atualizarStatus("Erro de rede ao enviar a localização.");
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                latitude: posicao.coords.latitude,
+                longitude: posicao.coords.longitude
+            })
         });
+        if (resposta.status === 429) {
+            statusLocalizacao.textContent = "Aguarde um instante antes de tentar novamente.";
+            return;
+        }
+        if (!resposta.ok) throw new Error("Falha no registro");
+        const dados = await resposta.json();
+        horario.textContent = dados.ultimo_avistamento;
+        statusLocalizacao.textContent = "Avistamento registrado.";
+    } catch {
+        statusLocalizacao.textContent = "Não foi possível registrar o avistamento. Tente novamente.";
+    } finally {
+        botao.disabled = false;
     }
+}
 
-    if (!urlEnvio) {
-        return;
-    }
-
+botao.addEventListener("click", () => {
     if (!navigator.geolocation) {
-        atualizarStatus("Geolocalização não é suportada pelo seu navegador.");
+        statusLocalizacao.textContent = "Geolocalização indisponível neste navegador.";
         return;
     }
-
-    atualizarStatus("Solicitando permissão de localização...");
-
-    var opcoes = {
-        enableHighAccuracy: false, // permite geolocalização por rede/IP no computador
-        timeout: 7000,
-        maximumAge: 60000
-    };
-
+    botao.disabled = true;
+    statusLocalizacao.textContent = "Aguardando sua localização...";
     navigator.geolocation.getCurrentPosition(
-        function (posicao) {
-            // Sucesso nativo com GPS / WiFi do navegador
-            enviarCoordenadas(
-                posicao.coords.latitude,
-                posicao.coords.longitude,
-                "Localização registrada. Obrigado!"
-            );
+        enviarAvistamento,
+        (erro) => {
+            const mensagens = {
+                1: "Permissão de localização negada. Nenhum avistamento registrado.",
+                2: "Localização indisponível. Nenhum avistamento registrado.",
+                3: "Tempo de espera esgotado. Nenhum avistamento registrado."
+            };
+            statusLocalizacao.textContent = mensagens[erro.code] || "Não foi possível obter a localização.";
+            botao.disabled = false;
         },
-        function (erro) {
-            console.warn("Código do erro de geolocalização:", erro ? erro.code : null, erro);
-
-            // Código 1 = PERMISSION_DENIED (o usuário realmente clicou em Bloquear/Negar)
-            if (erro && erro.code === 1) {
-                atualizarStatus("Permissão de localização não concedida.");
-                return;
-            }
-
-            // Código 2 = POSITION_UNAVAILABLE (comum em PCs/Laptops sem chip GPS ou webviews)
-            // Código 3 = TIMEOUT (tempo limite para triangulação esgotado)
-            // Como a permissão foi CONCEDIDA pelo usuário, usamos a estimativa local
-            atualizarStatus("GPS indisponível no dispositivo. Registrando estimativa local...");
-            enviarCoordenadas(
-                -31.7719,
-                -52.3426,
-                "Localização registrada (estimativa local). Obrigado!"
-            );
-        },
-        opcoes
+        {enableHighAccuracy: true, timeout: 12000, maximumAge: 0}
     );
-})();
+});

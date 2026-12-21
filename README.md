@@ -1,199 +1,130 @@
-# GuaipeCare 🐾
+# GuaipeCare
 
-> **Coleira inteligente de baixo custo com tag NFC para cães e gatos comunitários.**  
-> Ao aproximar o celular da coleira, uma página web é aberta com o perfil completo do animal (saúde, vacinas, cuidadores) e, mediante autorização voluntária de quem escaneou, registra o último local de avistamento.
+Coleira inteligente comunitária com NFC e aplicação web para consultar informações de saúde de cães e gatos e registrar avistamentos voluntários. A tag armazena apenas uma URL: não depende de GPS ativo ou bateria na coleira.
 
-Projeto desenvolvido no âmbito da disciplina de **Metodologia Científica para Computação** — Universidade Federal de Pelotas (**UFPEL**).  
-**Professoras:** Ana Marilza Pernas e Tatiana Aires.
+Projeto desenvolvido na disciplina de **Metodologia Científica para Computação**, Universidade Federal de Pelotas (UFPel).
 
----
+**English:** A Flask/SQLite prototype for NFC-based community animal care. It provides public animal profiles and optional browser-based sighting submissions, without continuous GPS tracking.
 
-## 📌 O Problema
+## Funcionamento
 
-Comunidades urbanas, condomínios e ONGs frequentemente cuidam de animais de rua de forma coletiva. Entretanto, o histórico de saúde, as vacinas aplicadas e a localização desses animais costumam ficar dispersos ou perder-se com o tempo. 
-
-Coleiras convencionais com GPS ativo têm custo elevado, exigem recarga constante de bateria e planos de dados móveis caros. O **GuaipeCare** propõe uma alternativa passiva, sustentável e acessível: uma **tag NFC** na coleira que utiliza o próprio celular das pessoas que encontram o animal para atualizar o histórico.
-
----
-
-## ⚙️ Como Funciona
-
-```
-[ Coleira NFC ] ──(aproximação)──> [ Navegador do Celular ]
-                                            │
-                                            ├──> GET /a/<tag> (Perfil + Saúde)
-                                            │
-                                            └──> POST /avistamento/<tag> ──> [ Banco SQLite ]
-                                                 (Latitude + Longitude)      (Histórico protegido)
-```
-
-1. **Identificação Única:** Cada animal possui uma `tag` segura e não sequencial gravada na tag NFC física da coleira.
-2. **Leitura Sem Aplicativo:** Qualquer pessoa com celular com NFC habilitado só precisa aproximar o aparelho da coleira para abrir a página web correspondente (`/a/<tag>`). Não é necessário instalar nenhum aplicativo.
-3. **Perfil de Saúde:** A página exibe a foto do animal, espécie, descrição, histórico de vacinas e dados de contato dos cuidadores/ONG responsável.
-4. **Avistamento Colaborativo:** O navegador solicita permissão de geolocalização. Se o usuário autorizar, apenas as coordenadas geográficas e o horário são enviados ao backend.
-
-> 📍 **Importante:** A localização não é rastreamento contínuo em tempo real; trata-se de um registro de **último avistamento**, atualizado a cada leitura voluntária da coleira.
-
----
-
-## 🐶 Animais Pré-Cadastrados na Demonstração
-
-Para facilitar apresentações e testes após clonar o repositório, o banco de dados é inicializado automaticamente com os animais de demonstração:
-
-| Animal | Tag NFC | Descrição | Rota Pública de Demonstração |
-|---|---|---|---|
-| **Almofadinhas** 🐕 | `almofadinhas` | Cadela da integrante Luísa Böhm (com 6 fotos) | `http://localhost:5000/a/almofadinhas` |
-| **Caramelo** 🐕 | `QI3u1Kd84hk` | Mascote comunitário do campus da UFPel | `http://localhost:5000/a/QI3u1Kd84hk` |
-
-*Acessando a raiz (`http://localhost:5000/`), o sistema exibe o menu com as coleiras disponíveis para simular a aproximação NFC.*
-
----
-
-## 🛡️ Privacidade por Design
-
-- **Consentimento Obrigatório:** A localização só é obtida caso o usuário permita explicitamente no navegador. Caso a permissão seja negada, a página continua funcionando normalmente.
-- **Anonimato de quem escaneia:** O sistema **nunca** armazena endereço IP, User-Agent, cookies ou qualquer dado de telemetria de quem realizou a aproximação.
-- **Proteção da Localização:** A página pública **nunca exibe coordenadas geográficas**, apenas o horário do último avistamento formatado no fuso horário local (`America/Sao_Paulo`). As coordenadas ficam restritas ao banco de dados e aos cuidadores.
-- **Tags Não Sequenciais:** As URLs utilizam códigos aleatórios gerados pelo módulo `secrets`, impedindo varredura de identificadores (enumeração).
-- **Chaves Estrangeiras Desacopladas:** Os avistamentos e vacinas referenciam o ID interno do animal; se uma tag física for danificada ou substituída, o histórico de saúde e avistamentos é preservado.
-
----
-
-## 🖼️ Múltiplas Fotos na Galeria
-
-O GuaipeCare suporta múltiplas imagens por animal sem dependência de bibliotecas externas.
-- No campo `foto_url`, informe URLs separadas por vírgula ou quebra de linha (suporta caminhos estáticos locais como `/static/img/foto.jpg` e links externos `https://...`).
-- Em telas mobile, as fotos são organizadas automaticamente em uma galeria deslizante com *scroll-snap* nativo.
-
----
-
-## 🛠️ Tecnologias Utilizadas
-
-| Camada | Tecnologia | Descrição |
-|---|---|---|
-| **Backend** | Python 3.10+ & Flask 3 | API REST leve e renderização server-side |
-| **Banco de Dados** | SQLite + Flask-SQLAlchemy | Armazenamento local relacional |
-| **Interface** | HTML5 + Jinja2 + CSS puro | Layout *mobile-first*, limpo e responsivo |
-| **Geolocalização** | JavaScript puro (Vanilla) | `navigator.geolocation` com envio assíncrono via `fetch` |
-| **Hardware** | Tags NFC (NTAG213 / NTAG215) | Tags impermeáveis presas à coleira |
-
----
-
-## 📁 Estrutura do Projeto
+1. A pessoa lê a tag NFC (ou acessa a URL do animal) e abre o perfil no navegador.
+2. O perfil apresenta as informações cadastradas, galeria e horário do último avistamento.
+3. Ao tocar em **Registrar avistamento**, o navegador solicita permissão para obter a localização.
+4. Somente quando a localização é obtida e a API confirma o registro, o horário é atualizado.
 
 ```text
-guaipecare/
-├── app/
-│   ├── __init__.py           # Application Factory e inicialização do banco
-│   ├── models.py             # Modelos SQLAlchemy (Animal e Avistamento)
-│   ├── routes_public.py      # Rotas públicas (/a/<tag>, POST /avistamento e menu /)
-│   ├── routes_admin.py       # Módulo reservado para área administrativa futura
-│   ├── templates/
-│   │   ├── base.html         # Template base responsivo
-│   │   ├── animal.html       # Perfil público do animal e aviso de privacidade
-│   │   └── admin/            # Diretório reservado para templates administrativos
-│   └── static/
-│       ├── css/style.css     # Estilos mobile-first sem frameworks
-│       ├── js/geolocalizacao.js # Script nativo de geolocalização e envio
-│       └── img/              # Imagens locais dos animais (ex: 001.jpeg)
-├── docs/
-│   └── canvas_guaipecare.pdf # Business Model Canvas do projeto
-├── config.py                 # Configurações do Flask e SQLite
-├── requirements.txt          # Dependências do projeto (gerado via pip freeze)
-├── run.py                    # Ponto de entrada da aplicação
-├── seed.py                   # Script para sincronizar animais de teste e tags fixas
-├── ver_avistamentos.py       # Utilitário CLI para listar avistamentos com link Google Maps
-├── README.md                 # Documentação completa
-└── .gitignore                # Arquivos ignorados pelo Git
+Tag NFC → GET /a/<tag> → perfil do animal
+                           ↓ registro voluntário
+                 Geolocation API + fetch
+                           ↓
+                 POST /avistamento/<tag>
+                           ↓
+                    Flask → SQLite
 ```
 
----
+Esse fluxo registra a posição do dispositivo que encontrou o animal, não a posição contínua do animal.
 
-## 🚀 Como Executar Localmente
+## Demonstração local
 
-### 1. Clonar o repositório
+Testado com Python 3.12 e Flask 3.1.
+
 ```bash
-git clone https://github.com/SEU_USUARIO/guaipeCare.git
+git clone https://github.com/LucioVagner/guaipeCare.git
 cd guaipeCare
-```
-
-### 2. Criar e ativar o ambiente virtual
-```bash
-# No Linux / macOS:
 python3 -m venv .venv
 source .venv/bin/activate
-
-# No Windows:
-python -m venv .venv
-.venv\Scripts\activate
-```
-
-### 3. Instalar as dependências
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Executar a aplicação
-```bash
-flask --app run run --debug
-# ou:
+python -m pip install -r requirements.txt
 python run.py
 ```
 
-O servidor iniciará em `http://127.0.0.1:5000`.  
-*(Na primeira inicialização, os animais de teste e avistamentos iniciais são criados automaticamente caso o banco ainda não exista).*
+Abra [http://localhost:5000](http://localhost:5000). Com um banco novo, o modo de demonstração cadastra dois perfis ilustrativos, sem localizações ou registros de vacinação inventados.
 
----
+| Animal | Perfil |
+|---|---|
+| Almofadinhas | [localhost:5000/a/almofadinhas](http://localhost:5000/a/almofadinhas) |
+| Caramelo | [localhost:5000/a/QI3u1Kd84hk](http://localhost:5000/a/QI3u1Kd84hk) |
 
-## 📋 Comandos e Scripts Úteis
+`python seed.py` adiciona os perfis ausentes sem sobrescrever os registros existentes. Um banco criado em versões anteriores poderá conter dados antigos de demonstração: use outro arquivo SQLite para testar esta versão sem alterar seu banco anterior.
 
-- **Popular ou restaurar animais de teste:**
-  ```bash
-  python seed.py
-  ```
-  Restaura as tags padrão (`QI3u1Kd84hk` e `tsLaXibfAwM`), fotos e dados de contato.
+```bash
+GUIAPECARE_DATABASE_URL=sqlite:///demo-nova.db python run.py
+```
 
-- **Visualizar o histórico de avistamentos:**
-  ```bash
-  python ver_avistamentos.py
-  ```
-  Exibe uma tabela no terminal com data local (`America/Sao_Paulo`), nome do animal, coordenadas e link direto para o Google Maps.
+### Usar com uma tag NFC
 
----
+Grave um registro URI/NDEF na tag, contendo a URL HTTPS do perfil, por exemplo `https://seu-dominio/a/almofadinhas`. O celular precisa oferecer suporte à leitura dessa tag. O navegador exige um contexto seguro (HTTPS ou localhost) para geolocalização.
 
-## 📱 Como Gravar na Tag NFC
+## API
 
-1. Instale no celular um aplicativo gravador de NFC (ex: **NFC Tools**, disponível gratuitamente para Android e iOS).
-2. Conecte o app local à internet via túnel HTTPS (ex: `ngrok http 5000` ou `cloudflared`) ou use o IP local da sua rede Wi-Fi.
-3. No app NFC:
-   - Selecione **Escrever** -> **Adicionar um registro** -> **URL / URI**.
-   - Insira a URL do animal (ex: `https://meu-dominio.com/a/tsLaXibfAwM`).
-   - Aproxime a tag NFC da coleira da traseira do smartphone para gravar.
-4. Ao aproximar qualquer smartphone da coleira, a página do animal abrirá imediatamente.
+| Método e rota | Função |
+|---|---|
+| `GET /` | Menu dos animais no modo demo |
+| `GET /a/<tag>` | Perfil público |
+| `POST /avistamento/<tag>` | Registrar coordenadas |
+| `GET /tecnologias` | Material de apresentação do projeto |
 
-> 💡 **Nota de Desenvolvimento:** A API de Geolocalização dos navegadores requer contexto seguro (`https://`) ou `localhost` para solicitar a permissão do GPS.
+O endpoint aceita JSON com números dentro dos limites de latitude e longitude. Retorna 201 em caso de sucesso, 400 para dados inválidos, 404 para tags inexistentes, 413 para requisições grandes e 429 para registros repetidos no intervalo configurado.
 
----
+Exemplo **somente para teste com banco de demonstração**, usando coordenadas fictícias:
 
-## 🗺️ Status de Implementação e Trabalhos Futuros
+```bash
+curl -X POST http://localhost:5000/avistamento/almofadinhas \
+  -H 'Content-Type: application/json' \
+  -d '{"latitude": 0, "longitude": 0}'
+```
 
-- [x] Página pública responsiva do animal (nome, espécie, vacinas, contato, galeria)
-- [x] Rota de coleta de geolocalização com consentimento e validação estrita
-- [x] Suporte a múltiplas fotos na galeria (CSS nativo)
-- [x] Persistência relacional em SQLite com tratamento de tags seguras
-- [x] Dados de demonstração pré-configurados e persistentes
-- [x] Utilitário CLI para acompanhamento de avistamentos
-- [ ] Painel administrativo para cadastro e edição direta pelos cuidadores *(trabalho futuro)*
-- [ ] Sistema de login e autenticação com permissões restritas *(trabalho futuro)*
-- [ ] Mapa interativo com histórico de trajetos do animal (Leaflet + OpenStreetMap) *(trabalho futuro)*
-- [ ] Fallback com QR Code impresso na própria coleira para aparelhos sem leitor NFC *(trabalho futuro)*
+Para consultar registros localmente, use `python ver_avistamentos.py`. O comando imprime coordenadas; restrinja o acesso ao terminal e banco.
 
----
+## Privacidade e segurança
 
-## 👥 Equipe do Projeto
+- A geolocalização é solicitada apenas após ação explícita. Permissão negada, falhas ou timeout não geram nenhum registro.
+- Os perfis públicos exibem o horário, não as coordenadas.
+- A aplicação armazena coordenadas, horário e ID do animal, sem exigir cadastro do visitante. Logs do servidor de hospedagem podem conter informações de acesso.
+- Há validação de coordenadas, limite de corpo da requisição e intervalo de 60 segundos entre registros de uma mesma tag. O intervalo é uma proteção simples, não uma garantia contra abuso simultâneo ou falsificação de GPS.
+- Tags aleatórias dificultam adivinhação, mas uma URL pública compartilhada não é autenticação.
 
-- **Lucas Dias**
-- **Lúcio Vagner**
-- **Luísa Böhm**
+O modo de demonstração é o padrão para uso local. Fora da demo, defina `GUIAPECARE_DEMO=0`, forneça uma `SECRET_KEY` própria e configure o banco via `GUIAPECARE_DATABASE_URL`. A listagem de animais fica desativada e não há seed automático.
 
-*Universidade Federal de Pelotas — UFPEL*
+Não exponha o servidor de desenvolvimento do Flask à internet. Para uma implantação real, ainda são necessários HTTPS, servidor de produção, controle de acesso administrativo, política de retenção de dados e proteção contra escrita abusiva. Não use dados reais de pessoas ou animais sem autorização.
+
+## Testes
+
+```bash
+python -m unittest discover -s tests -v
+node --test tests/geolocalizacao.test.js
+```
+
+Os testes Python usam SQLite em memória, sem acessar o banco de demonstração. Os testes JavaScript simulam o navegador e verificam que não há envio sem ação ou autorização.
+
+## Estrutura
+
+```text
+app/
+  models.py                  Animal e Avistamento
+  routes_public.py           Páginas e endpoint de avistamento
+  templates/                 Perfis, menu demo, apresentação
+  static/                    CSS, JavaScript e mídia
+tests/                       Testes de backend e geolocalização
+config.py                    Configuração local e de demonstração
+run.py                       Ponto de entrada
+seed.py                      Perfis de teste
+ver_avistamentos.py           Consulta local do histórico
+docs/                        Material acadêmico
+```
+
+[Business Model Canvas](docs/canvas_guaipecare.pdf)
+
+## Escopo
+
+O protótipo contempla perfis, galeria, registro voluntário, persistência SQLite e consulta local. Painel administrativo autenticado, cadastro por cuidadores, mapa protegido de avistamentos e QR Code são evoluções futuras. Ainda não houve validação desta revisão em uma coleira física ou em campo.
+
+## Equipe
+
+- Lucas Dias
+- Lúcio Vagner
+- Luísa Böhm
+
+**Professoras:** Ana Marilza Pernas e Tatiana Aires.
+
+Universidade Federal de Pelotas — UFPel

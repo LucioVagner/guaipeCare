@@ -1,20 +1,16 @@
 import os
+from pathlib import Path
 
 
-BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+BASE_DIR = Path(__file__).resolve().parent
 
 
 class Config:
-    """Configurações da aplicação."""
-
-
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-inseguro")
-
-    SQLALCHEMY_DATABASE_URI = "sqlite:///" + os.path.join(BASE_DIR, "guaipecare.db")
-
-    
+    DEMO_MODE = os.getenv("GUIAPECARE_DEMO", "1") == "1"
+    SECRET_KEY = os.getenv("SECRET_KEY")
+    SQLALCHEMY_DATABASE_URI = os.getenv(
+        "GUIAPECARE_DATABASE_URL", f"sqlite:///{BASE_DIR / 'guaipecare.db'}"
+    )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-
-    # Recarrega templates
-    TEMPLATES_AUTO_RELOAD = True
-    SEND_FILE_MAX_AGE_DEFAULT = 0
+    MAX_CONTENT_LENGTH = 4096
+    SIGHTING_COOLDOWN_SECONDS = 60

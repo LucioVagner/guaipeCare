@@ -257,3 +257,27 @@ h2 {
     color: #9c8473;
     font-style: italic;
 }
+
+.botao-avistamento {
+    display: block;
+    width: 100%;
+    padding: 0.8rem 1rem;
+    margin: 1rem 0 0.5rem;
+    border: 1px solid #362419;
+    border-radius: 10px;
+    background: #5a3e2b;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.botao-avistamento:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.botao-avistamento:focus-visible {
+    outline: 3px solid #826c5c;
+    outline-offset: 3px;
+}
