@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Painel — GuaipeCare{% endblock %}
+{% block conteudo %}
+<article class="cartao">
+    <h1>Meus animais</h1>
+    <a class="admin-link" href="{{ url_for('admin.novo_animal') }}">Cadastrar animal</a>
+    {% for animal in animais %}
+    <section class="secao">
+        <h2>{{ animal.nome }}</h2>
+        <p>{{ animal.especie }}</p>
+        <a href="{{ url_for('admin.editar_animal', tag=animal.tag) }}">Editar perfil e vacinas</a> ·
+        <a href="{{ url_for('admin.mapa', tag=animal.tag) }}">Mapa protegido</a>
+    </section>
+    {% else %}<p>Nenhum animal vinculado.</p>{% endfor %}
+    <form method="post" action="{{ url_for('admin.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="botao-avistamento">Sair</button>
+    </form>
+</article>
+{% endblock %}

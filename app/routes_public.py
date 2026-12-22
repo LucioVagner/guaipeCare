@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, current_app, jsonify, render_template, request
 
-from app import db
+from app import csrf, db
 from app.models import Animal, Avistamento
 
 public = Blueprint("public", __name__)
@@ -60,6 +60,7 @@ def pagina_animal(tag):
 
 
 @public.post("/avistamento/<tag>")
+@csrf.exempt
 def registrar_avistamento(tag):
     animal = buscar_animal(tag)
     dados = request.get_json(silent=True)

@@ -1,12 +1,14 @@
-import secrets
+import uuid
 from datetime import datetime, timezone
 
 from app import db
+from flask_login import UserMixin
+from werkzeug.security import generate_password_hash, check_password_hash
 
 
 def gerar_tag():
     """Gera uma tag aleatória e segura para a URL da coleira NFC."""
-    return secrets.token_urlsafe(8)
+    return uuid.uuid4().hex
 
 
 class Animal(db.Model):
@@ -22,6 +24,13 @@ class Animal(db.Model):
     vacinas = db.Column(db.Text, nullable=True)
     foto_url = db.Column(db.Text, nullable=True)
     contato = db.Column(db.String(255), nullable=True)
+    cuidador_id = db.Column(db.Integer, db.ForeignKey("cuidador.id"), nullable=True)
+    idade = db.Column(db.String(40))
+    castracao = db.Column(db.String(20))
+    ultima_alimentacao = db.Column(db.String(40))
+    historico_vacinas = db.relationship(
+        "Vacina", backref="animal", cascade="all, delete-orphan",
+        order_by="Vacina.aplicada_em.desc()")
 
     # Relacionamento com avistamentos (ordem decrescente de data)
     avistamentos = db.relationship(
@@ -61,3 +70,23 @@ class Avistamento(db.Model):
 
     def __repr__(self):
         return f"<Avistamento Animal {self.animal_id} em {self.criado_em}>"
+
+
+class Cuidador(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    usuario = db.Column(db.String(80), unique=True, nullable=False)
+    senha_hash = db.Column(db.String(255), nullable=False)
+
+    def definir_senha(self, senha):
+        self.senha_hash = generate_password_hash(senha)
+
+    def verificar_senha(self, senha):
+        return check_password_hash(self.senha_hash, senha)
+
+
+class Vacina(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    animal_id = db.Column(db.Integer, db.ForeignKey("animal.id"), nullable=False)
+    nome = db.Column(db.String(100), nullable=False)
+    aplicada_em = db.Column(db.Date, nullable=False)
+    observacao = db.Column(db.String(255))

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Mapa protegido — GuaipeCare{% endblock %}
+{% block conteudo %}
+<article class="cartao">
+    <a href="{{ url_for('admin.painel') }}">Voltar ao painel</a>
+    <h1>Avistamentos de {{ animal.nome }}</h1>
+    {% if pontos %}
+    <p>O mapa utiliza tiles do OpenStreetMap. Ao carregá-lo, o provedor de mapas recebe seu IP e a região visualizada.</p>
+    <button id="abrir-mapa" class="botao-avistamento" type="button">Carregar mapa</button>
+    <div id="mapa" hidden></div>
+    <script id="pontos" type="application/json">{{ pontos|tojson }}</script>
+    <section class="secao">
+        <h2>Registros</h2>
+        <ul>{% for ponto in pontos %}<li>{{ ponto.horario }} — {{ ponto.latitude }}, {{ ponto.longitude }}</li>{% endfor %}</ul>
+    </section>
+    {% else %}<p>Nenhum avistamento registrado.</p>{% endif %}
+</article>
+{% endblock %}
+{% block scripts %}
+{% if pontos %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="{{ url_for('static', filename='js/mapa.js') }}"></script>
+{% endif %}
+{% endblock %}
