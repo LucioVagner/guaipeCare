@@ -25,6 +25,29 @@ Tag NFC → GET /a/<tag> → perfil do animal
 
 Esse fluxo registra a posição do dispositivo que encontrou o animal, não a posição contínua do animal.
 
+## Galeria do protótipo
+
+![Fluxo conceitual: cadastro do animal, gravação da URL na tag NFC, leitura pelo celular e avistamento opcional](docs/images/fluxo-nfc.jpg)
+
+*Visão geral do projeto: cadastro, identificação por NFC, consulta ao perfil e registro voluntário de avistamentos.*
+
+<table>
+  <thead>
+    <tr>
+      <th>Tela de animais cadastrados</th>
+      <th>Perfil público — Almofadinhas</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center"><img src="docs/images/animais-cadastrados.jpg" alt="Tela inicial de demonstração com os perfis Almofadinhas e Caramelo" width="420"></td>
+      <td align="center"><img src="docs/images/perfil-almofadinhas.jpg" alt="Ficha pública da Almofadinhas com foto, identificação e descrição" width="275"></td>
+    </tr>
+  </tbody>
+</table>
+
+Figuras do próprio trabalho acadêmico, referentes à versão do protótipo documentada no artigo. Os identificadores e detalhes da interface podem diferir da implementação atual.
+
 ## Demonstração local
 
 Testado com Python 3.12 e Flask 3.1.
